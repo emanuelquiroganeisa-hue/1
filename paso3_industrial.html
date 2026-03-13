@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="utf-8">
+    <title>VR Industrial Twin | Auto-Simulation</title>
+    <!-- A-Frame VR Library -->
+    <script src="https://aframe.io/releases/1.4.1/aframe.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;600;900&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #000;
+            font-family: 'Outfit', sans-serif;
+        }
+
+        /* Loading Overlay sutil */
+        #vr-loader {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #050505;
+            z-index: 999;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 1s ease;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid #111;
+            border-top-color: #00f2ff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        #vr-loader p {
+            color: #00f2ff;
+            margin-top: 15px;
+            letter-spacing: 2px;
+            font-size: 12px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="vr-loader">
+        <div class="spinner"></div>
+        <p>INICIANDO PROTOCOLO VR...</p>
+    </div>
+
+    <!-- ESCENA VR -->
+    <a-scene renderer="antialias: true; colorManagement: true" loading-screen="enabled: false"
+        background="color: #020202">
+
+        <!-- ASSETS -->
+        <a-assets>
+            <a-mixin id="strut" geometry="primitive: box; width: 0.1; height: 4; depth: 0.1"
+                material="color: #333; metalness: 0.8"></a-mixin>
+            <a-mixin id="label-text" text="align: center; width: 4; font: monoid; color: #00f2ff"></a-mixin>
+        </a-assets>
+
+        <!-- ENTORNO INDUSTRIAL -->
+        <a-entity id="environment">
+            <!-- Suelo de rejilla infinita (simulada) -->
+            <a-plane rotation="-90 0 0" width="100" height="100" color="#050505"></a-plane>
+            <a-entity position="0 0.01 0">
+                <a-grid width="50" height="50" step-x="2" step-y="2" color="#111" opacity="0.3"></a-grid>
+            </a-entity>
+
+            <!-- Luces de techo lejanas -->
+            <a-light type="ambient" color="#222"></a-light>
+            <a-light type="point" position="0 10 -5" intensity="0.5" color="#fff"></a-light>
+        </a-entity>
+
+        <!-- HUB CENTRAL -->
+        <a-entity position="0 0 -8">
+            <a-box width="12" height="0.4" depth="6" color="#111" metalness="0.5">
+                <!-- Bordes de luz neón -->
+                <a-box position="-6 0.25 0" width="0.1" height="0.05" depth="6" color="#00f2ff"
+                    material="emissive: #00f2ff; emissiveIntensity: 2"></a-box>
+                <a-box position="6 0.25 0" width="0.1" height="0.05" depth="6" color="#00f2ff"
+                    material="emissive: #00f2ff; emissiveIntensity: 2"></a-box>
+            </a-box>
+        </a-entity>
+
+        <!-- TANQUE ALFA (IZQUIERDA) -->
+        <a-entity id="tank-alfa" position="-3.5 0.2 -8">
+            <a-cylinder radius="1.6" height="0.4" color="#222" metalness="1"></a-cylinder>
+
+            <!-- Cristal del Tanque -->
+            <a-cylinder radius="1.4" height="4" material="opacity: 0.15; transparent: true; color: #fff"
+                position="0 2.2 0">
+                <a-entity mixin="strut" position="1.4 0 0"></a-entity>
+                <a-entity mixin="strut" position="-1.4 0 0"></a-entity>
+                <a-entity mixin="strut" position="0 0 1.4"></a-entity>
+                <a-entity mixin="strut" position="0 0 -1.4"></a-entity>
+            </a-cylinder>
+
+            <!-- Tapa y Baliza -->
+            <a-entity position="0 4.2 0">
+                <a-cylinder radius="1.6" height="0.2" color="#333"></a-cylinder>
+                <a-sphere radius="1.6" scale="1 0.2 1" position="0 0.1 0" color="#222"></a-sphere>
+                <!-- Luz de estado -->
+                <a-cylinder id="beacon-a" radius="0.1" height="0.4" position="0 0.5 0" color="#00f2ff"
+                    material="emissive: #00f2ff; emissiveIntensity: 2">
+                </a-cylinder>
+            </a-entity>
+
+            <!-- AGUA INTERNA (ALFA) -->
+            <a-entity id="pivot-a" position="0 0.2 0">
+                <a-cylinder id="water-a" radius="1.38" height="3.9" color="#0077ff"
+                    material="opacity: 0.8; transparent: true; emissive: #0044ff; emissiveIntensity: 0.3"
+                    position="0 1.95 0"></a-cylinder>
+            </a-entity>
+
+            <!-- Etiquetas Espaciales -->
+            <a-text value="PRIMARY UNIT 01" position="0 5.5 0" mixin="label-text"></a-text>
+            <a-text id="txt-val-a" value="100%" position="0 6 0" mixin="label-text" scale="1.5 1.5 1.5"></a-text>
+        </a-entity>
+
+        <!-- SISTEMA DE TUBERÍAS (TRASVASE) -->
+        <a-entity position="0 1 -8" rotation="0 0 90">
+            <a-cylinder radius="0.3" height="7" color="#111" metalness="0.5">
+                <!-- El agua pasando por dentro (solo visible al trasvasar) -->
+                <a-cylinder id="water-flow" radius="0.22" height="6.8" color="#00f2ff"
+                    material="opacity: 0.1; transparent: true; emissive: #00f2ff; emissiveIntensity: 1" visible="true">
+                    <!-- Efecto de pulso de flujo -->
+                    <a-animation property="material.opacity" from="0.3" to="1" dur="500" loop="true"
+                        direction="alternate"></a-animation>
+                </a-cylinder>
+            </a-cylinder>
+            <!-- Válvula VR -->
+            <a-torus radius="0.5" radius-tubular="0.05" color="#f1c40f" position="0 0 0" rotation="90 0 0"></a-torus>
+
+            <!-- LUZ VERDE DE PROCESO (INDICADOR CENTRAL) -->
+            <a-entity id="process-light-group" position="0 0.5 0" rotation="-90 0 0">
+                <a-cylinder radius="0.15" height="0.1" color="#111"></a-cylinder>
+                <a-sphere id="process-bulb" radius="0.1" position="0 0.05 0" color="#333"
+                    material="emissive: #000; emissiveIntensity: 0">
+                    <a-light id="process-glow" type="point" color="#00ff00" intensity="0" distance="10"></a-light>
+                </a-sphere>
+            </a-entity>
+        </a-entity>
+
+        <!-- TANQUE BETA (DERECHA) -->
+        <a-entity id="tank-beta" position="3.5 0.2 -8">
+            <a-cylinder radius="1.6" height="0.4" color="#222" metalness="1"></a-cylinder>
+            <a-cylinder radius="1.4" height="4" material="opacity: 0.15; transparent: true; color: #fff"
+                position="0 2.2 0">
+                <a-entity mixin="strut" position="1.4 0 0"></a-entity>
+                <a-entity mixin="strut" position="-1.4 0 0"></a-entity>
+            </a-cylinder>
+            <a-entity position="0 4.2 0">
+                <a-cylinder radius="1.6" height="0.2" color="#333"></a-cylinder>
+                <a-sphere radius="1.6" scale="1 0.2 1" position="0 0.1 0" color="#222"></a-sphere>
+                <a-cylinder id="beacon-b" radius="0.1" height="0.4" position="0 0.5 0" color="#333"
+                    material="emissive: #000; emissiveIntensity: 0"></a-cylinder>
+            </a-entity>
+
+            <!-- AGUA INTERNA (BETA) -->
+            <a-entity id="pivot-b" position="0 0.2 0">
+                <a-cylinder id="water-b" radius="1.38" height="3.9" color="#0077ff"
+                    material="opacity: 0.8; transparent: true; emissive: #0044ff; emissiveIntensity: 0.3"
+                    scale="1 0.01 1" position="0 0.02 0"></a-cylinder>
+            </a-entity>
+
+            <a-text value="STORAGE UNIT 02" position="0 5.5 0" mixin="label-text"></a-text>
+            <a-text id="txt-val-b" value="0%" position="0 6 0" mixin="label-text" scale="1.5 1.5 1.5"></a-text>
+        </a-entity>
+
+        <!-- PANEL DE MONITOREO FLOTANTE -->
+        <a-entity position="0 2 -5" rotation="-20 0 0">
+            <a-plane width="3" height="1.5" material="color: #000; opacity: 0.8; transparent: true" metalness="1">
+                <a-text value="DIGITAL TWIN STATUS" align="center" position="0 0.5 0.01" width="4"
+                    color="#fff"></a-text>
+
+                <!-- Barras de Nivel 3D -->
+                <a-box position="-0.8 -0.2 0.05" width="0.1" height="0.8" color="#333">
+                    <a-box id="bar-a" position="0 -0.4 0.01" width="0.1" height="0.8" color="#00f2ff"
+                        anchor="bottom"></a-box>
+                </a-box>
+                <a-box position="0.8 -0.2 0.05" width="0.1" height="0.8" color="#333">
+                    <a-box id="bar-b" position="0 -0.4 0.01" width="0.1" height="0.01" color="#00f2ff"
+                        anchor="bottom"></a-box>
+                </a-box>
+
+                <a-text id="status-text" value="PROTOCOL: INITIALIZING" align="center" position="0 -0.5 0.01" width="3"
+                    color="#00f2ff"></a-text>
+            </a-plane>
+        </a-entity>
+
+        <!-- CÁMARA VR -->
+        <a-entity id="rig" position="0 0 0">
+            <a-camera look-controls wasd-controls="acceleration: 20"></a-camera>
+        </a-entity>
+
+    </a-scene>
+
+    <script>
+        // Lógica de Simulación Automática
+        let state = {
+            progress: 0, // 0 a 100
+            active: false,
+            waiting: true,
+            phase: 'start' // start, transfer, end, reset
+        };
+
+        const waterA = document.getElementById('water-a');
+        const waterB = document.getElementById('water-b');
+        const waterFlow = document.getElementById('water-flow');
+        const txtValA = document.getElementById('txt-val-a');
+        const txtValB = document.getElementById('txt-val-b');
+        const barA = document.getElementById('bar-a');
+        const barB = document.getElementById('bar-b');
+        const statusText = document.getElementById('status-text');
+        const beaconA = document.getElementById('beacon-a');
+        const beaconB = document.getElementById('beacon-b');
+        const processBulb = document.getElementById('process-bulb');
+        const processGlow = document.getElementById('process-glow');
+
+        function loop() {
+            if (state.waiting) return;
+
+            if (state.phase === 'transfer') {
+                state.progress += 0.15; // Velocidad de llenado
+                if (state.progress >= 100) {
+                    state.progress = 100;
+                    endTransfer();
+                }
+            } else if (state.phase === 'reset') {
+                state.progress -= 0.5; // Reseteo más rápido
+                if (state.progress <= 0) {
+                    state.progress = 0;
+                    startNormal();
+                }
+            }
+
+            updateVisuals();
+            requestAnimationFrame(loop);
+        }
+
+        function startNormal() {
+            state.phase = 'transfer';
+            statusText.setAttribute('value', 'PROTOCOL: TRANSFERRING');
+            statusText.setAttribute('color', '#00f2ff');
+            waterFlow.setAttribute('visible', 'true');
+
+            // Baliza activa
+            beaconA.setAttribute('material', 'emissiveIntensity', '2');
+            beaconA.setAttribute('color', '#00f2ff');
+            beaconB.setAttribute('material', 'emissiveIntensity', '0');
+
+            // LUZ VERDE DE PROCESO ON
+            processBulb.setAttribute('color', '#00ff00');
+            processBulb.setAttribute('material', 'emissive', '#00ff00');
+            processBulb.setAttribute('material', 'emissiveIntensity', '2');
+            processGlow.setAttribute('intensity', '2');
+        }
+
+        function endTransfer() {
+            state.phase = 'waiting';
+            statusText.setAttribute('value', 'PROTOCOL: COMPLETE');
+            statusText.setAttribute('color', '#00ff00');
+            waterFlow.setAttribute('visible', 'false');
+
+            beaconA.setAttribute('material', 'emissiveIntensity', '0.2');
+            beaconB.setAttribute('material', 'emissiveIntensity', '2');
+            beaconB.setAttribute('color', '#00ff00');
+
+            // LUZ VERDE DE PROCESO OFF
+            processBulb.setAttribute('color', '#333');
+            processBulb.setAttribute('material', 'emissiveIntensity', '0');
+            processGlow.setAttribute('intensity', '0');
+
+            // Esperar 3 segundos y reiniciar para que sea infinito
+            setTimeout(() => {
+                state.phase = 'reset';
+                state.waiting = false;
+                statusText.setAttribute('value', 'PROTOCOL: RESETTING');
+                statusText.setAttribute('color', '#f1c40f');
+            }, 3000);
+        }
+
+        function updateVisuals() {
+            const p = state.progress;
+            const levelA = (100 - p) / 100;
+            const levelB = p / 100;
+
+            // Tanque A
+            const scaleA = Math.max(0.01, levelA);
+            waterA.setAttribute('scale', `1 ${scaleA} 1`);
+            waterA.setAttribute('position', `0 ${(scaleA * 3.9) / 2} 0`);
+            txtValA.setAttribute('value', `${Math.floor(p >= 100 ? 0 : 100 - p)}%`);
+
+            // Tanque B
+            const scaleB = Math.max(0.01, levelB);
+            waterB.setAttribute('scale', `1 ${scaleB} 1`);
+            waterB.setAttribute('position', `0 ${(scaleB * 3.9) / 2} 0`);
+            txtValB.setAttribute('value', `${Math.floor(p)}%`);
+
+            // Panel de Control
+            barA.setAttribute('height', levelA * 0.8);
+            barA.setAttribute('position', `0 ${(levelA * 0.8 / 2) - 0.4} 0.01`);
+            barB.setAttribute('height', levelB * 0.8);
+            barB.setAttribute('position', `0 ${(levelB * 0.8 / 2) - 0.4} 0.01`);
+        }
+
+        // Inicio automático al cargar
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                document.getElementById('vr-loader').style.opacity = '0';
+                setTimeout(() => {
+                    document.getElementById('vr-loader').remove();
+                    state.waiting = false;
+                    startNormal();
+                    loop();
+                }, 1000);
+            }, 2000);
+        });
+    </script>
+</body>
+
+</html>

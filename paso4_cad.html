@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Paso 4: Integración de Modelo CAD (STL)</title>
+    <!-- Integración de la librería A-Frame -->
+    <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
+    <!-- Three.js STLLoader compatible con A-Frame (r128 es robusto para JS plano) -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/STLLoader.js"></script>
+    
+    <!-- Componente personalizado para cargar STL -->
+    <script>
+        AFRAME.registerComponent('stl-model', {
+            schema: { src: { type: 'string' } },
+            init: function () {
+                var el = this.el;
+                var loader = new THREE.STLLoader();
+                
+                loader.load(this.data.src, function (geometry) {
+                    console.log("Geometría cargada con éxito!");
+                    geometry.computeVertexNormals();
+                    var material = new THREE.MeshStandardMaterial({
+                        color: 0x3498db,      // Color azul similar al tema
+                        metalness: 0.6,
+                        roughness: 0.4
+                    });
+                    
+                    // Centrar la geometría automáticamente
+                    geometry.computeBoundingBox();
+                    var center = new THREE.Vector3();
+                    geometry.boundingBox.getCenter(center);
+                    geometry.translate(-center.x, -center.y, -center.z);
+
+                    var mesh = new THREE.Mesh(geometry, material);
+                    
+                    // Rotar si es necesario para que el modelo mire al frente por defecto (opcional)
+                    mesh.rotation.x = -Math.PI / 2;
+
+                    el.setObject3D('mesh', mesh);
+                }, function (xhr) {
+                    console.log((xhr.loaded / xhr.total * 100) + '% cargado');
+                }, function (error) {
+                    console.error('Error cargando el STL:', error);
+                    alert("Error cargando el modelo: Revisa la consola (F12)");
+                });
+            }
+        });
+    </script>
+</head>
+
+<body>
+    <!-- Definición de la escena 3D -->
+    <a-scene>
+        <!-- Entidad con el componente stl-model, cargando directamente el archivo -->
+        <!-- La escala 0.02 lo hará de unos 3 metros de ancho, y posición Y=2 para que no intercepte el suelo tanto -->
+        <a-entity stl-model="src: dragon.stl" 
+                  position="0 1.3 -1.5" 
+                  scale="0.012 0.012 0.012">
+        </a-entity>
+
+        <!-- Elementos adicionales de la escena para contexto -->
+        <a-plane position="0 0 -4" rotation="-90 0 0" width="10" height="10" color="#7BC8A4"></a-plane>
+        <a-sky color="#ECECEC"></a-sky>
+
+        <!-- Luces para el material PBR -->
+        <a-light type="ambient" color="#ffffff" intensity="0.5"></a-light>
+        <a-light type="directional" position="1 1 1" intensity="0.8" color="#ffffff"></a-light>
+    </a-scene>
+</body>
+
+</html>
